@@ -1122,7 +1122,7 @@ namespace FarmAPI.Services
 
                     AccountName = "Dhariya Farms",
 
-                    AccountNumber = "610605032340",
+                    AccountNumber = "619605032340",
 
                     IfscCode = "ICIC0001696",
 
