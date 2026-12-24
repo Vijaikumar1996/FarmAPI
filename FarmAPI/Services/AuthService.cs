@@ -118,7 +118,7 @@ namespace FarmAPI.Services
             var assignedAreaIds = new List<long>();
 
             if (roles.Any(x =>
-                x.Equals("DELIVERY_BOY",
+                x.Equals("DELIVERYBOY",
                     StringComparison.OrdinalIgnoreCase)))
             {
                 assignedAreaIds = await _context.DeliveryBoyAreaAssignments
