@@ -1528,8 +1528,8 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
 
 
     public async Task<DeliveryBoySheetPreviewDto> GetDeliveryBoySheetPreviewAsync(
-        DateOnly deliveryDate,
-        long? areaId)
+    DateOnly deliveryDate,
+    long? areaId)
     {
         var deliveryOrders =
             await GetDeliveryBoySheetAsync(
@@ -1546,6 +1546,36 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
         {
             return result;
         }
+
+        // ============================================
+        // Fetch Existing Delivery Verification Details
+        // ============================================
+
+        var customerIds = deliveryOrders
+            .SelectMany(x => x.Houses)
+            .SelectMany(x => x.Customers)
+            .Select(x => x.CustomerId)
+            .Distinct()
+            .ToList();
+
+        var deliveryDetails = await _context.DeliveryDetails
+            .Where(x =>
+                x.DeliveryDate == deliveryDate &&
+                customerIds.Contains(x.CustomerId))
+            .Select(x => new
+            {
+                x.Id,
+                x.CustomerId,
+                x.ProductId,
+                x.PlannedQty,
+                x.DeliveredQty,
+                x.Status,
+                x.Remarks
+            })
+            .ToListAsync();
+
+        var deliveryDetailsLookup = deliveryDetails
+            .ToDictionary(x => x.Id);
 
         // ============================================
         // Group Delivery Orders by Area
@@ -1579,8 +1609,6 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
             {
                 var group = new DeliveryGroupPreviewDto
                 {
-                    // Use the actual delivery location as
-                    // the group name.
                     GroupName =
                         deliveryOrder.DeliveryLocation ?? string.Empty,
 
@@ -1622,6 +1650,7 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
 
                         // Keep DeliveryNotes in Other Products
                         // because that is what Excel currently does.
+
                         if (!string.IsNullOrWhiteSpace(
                                 customer.DeliveryNotes))
                         {
@@ -1632,18 +1661,20 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
                         // --------------------------------
                         // Structured Products
                         // --------------------------------
-                        // Required for Flutter delivery updates.
-                        // Keep DeliveryDetailId inside each product.
-                        // --------------------------------
 
                         var products =
                             customer.MilkProducts
                                 .Concat(customer.OtherProducts)
                                 .Select(x =>
-                                    new DeliveryPreviewProductDto
+                                {
+                                    deliveryDetailsLookup.TryGetValue(
+                                        x.DeliveryDetailId ?? 0,
+                                        out var detail);
+
+                                    return new DeliveryPreviewProductDto
                                     {
                                         DeliveryDetailId =
-                                            x.DeliveryDetailId,
+                                            detail?.Id ?? x.DeliveryDetailId,
 
                                         ProductId =
                                             x.ProductId,
@@ -1652,9 +1683,63 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
                                             x.ProductCode,
 
                                         OrderedQty =
-                                            x.Quantity
-                                    })
+                                            x.Quantity,
+
+                                        DeliveredQty =
+                                            detail?.DeliveredQty ?? 0,
+
+                                        Status =
+                                            detail?.Status.ToString() ?? "Pending",
+
+                                        Remarks =
+                                            detail?.Remarks
+                                    };
+                                })
                                 .ToList();
+
+                        // --------------------------------
+                        // Customer Delivery Status
+                        // --------------------------------
+
+                        var hasVerification =
+                            products.Any(x =>
+                                x.DeliveredQty > 0 ||
+                                x.Status == "NotDelivered" ||
+                                x.Status == "PartialDelivered");
+
+                        var deliveryStatus = "Pending";
+
+                        if (hasVerification && products.Any())
+                        {
+                            if (products.All(x =>
+                                x.DeliveredQty >= x.OrderedQty &&
+                                x.OrderedQty > 0))
+                            {
+                                deliveryStatus = "Delivered";
+                            }
+                            else if (products.All(x =>
+                                x.DeliveredQty <= 0))
+                            {
+                                deliveryStatus = "Not Delivered";
+                            }
+                            else
+                            {
+                                deliveryStatus = "Partially Delivered";
+                            }
+                        }
+
+                        // --------------------------------
+                        // Customer Delivery Remarks
+                        // --------------------------------
+
+                        var deliveryRemarks =
+                            string.Join(
+                                Environment.NewLine,
+                                products
+                                    .Select(x => x.Remarks)
+                                    .Where(x =>
+                                        !string.IsNullOrWhiteSpace(x))
+                                    .Distinct());
 
                         // --------------------------------
                         // Add Customer Row
@@ -1694,9 +1779,16 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
                                 HasOtherProducts =
                                     customer.OtherProducts.Any(),
 
-                                // Structured product information
                                 Products =
-                                    products
+                                    products,
+
+                                DeliveryStatus =
+                                    deliveryStatus,
+
+                                DeliveryRemarks =
+                                    string.IsNullOrWhiteSpace(deliveryRemarks)
+                                        ? null
+                                        : deliveryRemarks
                             });
                     }
                 }
@@ -1744,7 +1836,7 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
                 }
 
                 // ============================================
-                // Add completed group to the area
+                // Add Completed Group to the Area
                 // ============================================
 
                 area.Groups.Add(group);
@@ -1752,8 +1844,6 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
 
             // ============================================
             // Loading Summary
-            // ============================================
-            // Includes ALL customers in this area.
             // ============================================
 
             var allCustomers =
@@ -1800,7 +1890,6 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
 
         return result;
     }
-
 
     private static string FormatQuantity(decimal quantity)
     {

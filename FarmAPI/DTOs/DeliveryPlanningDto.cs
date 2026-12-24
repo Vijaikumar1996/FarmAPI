@@ -190,12 +190,14 @@
         public class DeliveryPreviewProductDto
         {
             public long? DeliveryDetailId { get; set; }
-
             public long ProductId { get; set; }
-
             public string ProductCode { get; set; } = string.Empty;
 
             public decimal OrderedQty { get; set; }
+            public decimal DeliveredQty { get; set; }
+
+            public string? Status { get; set; }
+            public string? Remarks { get; set; }
         }
 
 
@@ -223,6 +225,10 @@
             public List<DeliveryPreviewProductDto> Products { get; set; } = [];
 
             public bool HasOtherProducts { get; set; }
+
+            public string DeliveryStatus { get; set; } = "Pending";
+
+            public string? DeliveryRemarks { get; set; }
         }
 
         public class DeliveryTotalPreviewDto
