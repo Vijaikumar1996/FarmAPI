@@ -174,7 +174,7 @@ public class DeliveryPlanningService : IDeliveryPlanningService
                 if (replaceRequest != null)
                     processedRequestIds.Add(replaceRequest.Id);
             }
-
+          
             // ===========================
             // Handle ADD requests (non-subscription)
             // ===========================
@@ -616,7 +616,7 @@ public class DeliveryPlanningService : IDeliveryPlanningService
             .Select(x => new
             {
                 CustomerId = x.CustomerId,
-
+                DeliveryDetailId = x.Id,
                 CustomerName = x.Customer.CustomerName,
 
                 AreaCode = x.Customer.Area.AreaCode,
@@ -852,6 +852,8 @@ public class DeliveryPlanningService : IDeliveryPlanningService
 
                                         .GroupBy(x => new
                                         {
+                                            x.DeliveryDetailId,
+
                                             x.ProductId,
 
                                             x.ProductCode,
@@ -866,6 +868,8 @@ public class DeliveryPlanningService : IDeliveryPlanningService
                                         .Select(product =>
                                             new DeliveryBoyProductDto
                                             {
+                                                DeliveryDetailId =
+                                                    product.Key.DeliveryDetailId,
                                                 ProductId =
                                                     product.Key.ProductId,
 
@@ -1522,9 +1526,10 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
             12;
     }
 
+
     public async Task<DeliveryBoySheetPreviewDto> GetDeliveryBoySheetPreviewAsync(
-         DateOnly deliveryDate,
-         long? areaId)
+        DateOnly deliveryDate,
+        long? areaId)
     {
         var deliveryOrders =
             await GetDeliveryBoySheetAsync(
@@ -1549,7 +1554,6 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
         var areas =
             deliveryOrders
                 .GroupBy(x => x.AreaCode);
-                //.OrderBy(x => x.Key);
 
         foreach (var areaGroup in areas)
         {
@@ -1560,9 +1564,6 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
             {
                 AreaCode = areaGroup.Key,
 
-                // ========================================
-                // Area-level spacing setting
-                // ========================================
                 ShowSpaceAfterLocation =
                     firstDeliveryOrder.ShowSpaceAfterLocation
             };
@@ -1578,6 +1579,11 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
             {
                 var group = new DeliveryGroupPreviewDto
                 {
+                    // Use the actual delivery location as
+                    // the group name.
+                    GroupName =
+                        deliveryOrder.DeliveryLocation ?? string.Empty,
+
                     ShowDeliveryTotal =
                         deliveryOrder.GroupDeliverySheetByLocation
                 };
@@ -1623,6 +1629,37 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
                                 customer.DeliveryNotes);
                         }
 
+                        // --------------------------------
+                        // Structured Products
+                        // --------------------------------
+                        // Required for Flutter delivery updates.
+                        // Keep DeliveryDetailId inside each product.
+                        // --------------------------------
+
+                        var products =
+                            customer.MilkProducts
+                                .Concat(customer.OtherProducts)
+                                .Select(x =>
+                                    new DeliveryPreviewProductDto
+                                    {
+                                        DeliveryDetailId =
+                                            x.DeliveryDetailId,
+
+                                        ProductId =
+                                            x.ProductId,
+
+                                        ProductCode =
+                                            x.ProductCode,
+
+                                        OrderedQty =
+                                            x.Quantity
+                                    })
+                                .ToList();
+
+                        // --------------------------------
+                        // Add Customer Row
+                        // --------------------------------
+
                         group.Rows.Add(
                             new DeliveryPreviewRowDto
                             {
@@ -1654,11 +1691,12 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
                                 IsManual =
                                     false,
 
-                                // IMPORTANT:
-                                // Excel checks the actual OtherProducts collection,
-                                // not DeliveryNotes.
                                 HasOtherProducts =
-                                    customer.OtherProducts.Any()
+                                    customer.OtherProducts.Any(),
+
+                                // Structured product information
+                                Products =
+                                    products
                             });
                     }
                 }
@@ -1676,8 +1714,7 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
 
                     var locationSummary =
                         locationCustomers
-                            .SelectMany(x =>
-                                x.MilkProducts)
+                            .SelectMany(x => x.MilkProducts)
                             .GroupBy(x => new
                             {
                                 x.ProductCode,
@@ -1716,8 +1753,6 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
             // ============================================
             // Loading Summary
             // ============================================
-            //
-            // Independent of GroupDeliverySheetByLocation.
             // Includes ALL customers in this area.
             // ============================================
 
@@ -1765,6 +1800,7 @@ public async Task<byte[]> ExportDeliveryBoySheetAsync(
 
         return result;
     }
+
 
     private static string FormatQuantity(decimal quantity)
     {

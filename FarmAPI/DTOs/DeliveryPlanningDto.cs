@@ -124,6 +124,8 @@
         {
             public long ProductId { get; set; }
 
+            public long? DeliveryDetailId { get; set; }
+
             public string ProductCode { get; set; }
 
             public decimal Quantity { get; set; }
@@ -175,10 +177,27 @@
         {
             public List<DeliveryPreviewRowDto> Rows { get; set; } = [];
 
+
+            public string GroupName { get; set; } = string.Empty;
+
+
             public bool ShowDeliveryTotal { get; set; }
 
             public DeliveryTotalPreviewDto? DeliveryTotal { get; set; }
         }
+
+
+        public class DeliveryPreviewProductDto
+        {
+            public long? DeliveryDetailId { get; set; }
+
+            public long ProductId { get; set; }
+
+            public string ProductCode { get; set; } = string.Empty;
+
+            public decimal OrderedQty { get; set; }
+        }
+
 
         public class DeliveryPreviewRowDto
         {
@@ -200,6 +219,9 @@
 
             // Used only for UI highlighting.
             // This keeps Preview behavior closer to Excel.
+
+            public List<DeliveryPreviewProductDto> Products { get; set; } = [];
+
             public bool HasOtherProducts { get; set; }
         }
 
