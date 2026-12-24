@@ -25,8 +25,6 @@ namespace FarmAPI.Entities
         [Column("group_delivery_sheet_by_location")]
         public bool GroupDeliverySheetByLocation { get; set; }
 
-        // Controls whether a blank space is added
-        // after each delivery location for this area
         [Column("show_space_after_delivery_location")]
         public bool ShowSpaceAfterLocation { get; set; }
 
@@ -41,5 +39,11 @@ namespace FarmAPI.Entities
 
         [Column("updated_by")]
         public long? UpdatedBy { get; set; }
+
+        // Navigation property
+        public virtual ICollection<DeliveryBoyAreaAssignment>
+            DeliveryBoyAreaAssignments
+        { get; set; }
+            = new List<DeliveryBoyAreaAssignment>();
     }
 }

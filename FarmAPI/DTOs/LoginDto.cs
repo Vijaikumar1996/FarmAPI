@@ -22,6 +22,8 @@
 
             public List<string> Roles { get; set; }
                 = new();
+
+            public List<long> AssignedAreaIds { get; set; } = new();
         }
     }
 }

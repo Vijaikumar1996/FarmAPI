@@ -51,6 +51,9 @@ namespace FarmAPI.Data
 
         public DbSet<BillDispatch> BillDispatches { get; set; }
 
+        public DbSet<DeliveryBoyAreaAssignment>
+            DeliveryBoyAreaAssignments => Set<DeliveryBoyAreaAssignment>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);

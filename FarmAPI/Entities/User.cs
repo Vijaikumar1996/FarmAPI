@@ -42,6 +42,11 @@ namespace FarmAPI.Entities
         public ICollection<UserRole> UserRoles
         = new List<UserRole>();
 
+        public virtual ICollection<DeliveryBoyAreaAssignment>
+    DeliveryBoyAreaAssignments
+        { get; set; }
+    = new List<DeliveryBoyAreaAssignment>();
+
         public ICollection<InventoryDailySummary> CreatedInventoryDailySummaries { get; set; }
     = new List<InventoryDailySummary>();
 
